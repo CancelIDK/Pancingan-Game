@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pancing Ikan: Demersal vs Pelagis</title>
+<style>
+:root{--ink:#eaf6fb;--muted:#9cc3d5;--card:#0f3b57;--line:#1d5c80;--accent:#ffb703;--ok:#2ecc71;--bad:#ff5d5d;
+--r0:#9fb3bd;--r1:#4cc9f0;--r2:#b388ff;--r3:#ffb703}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);
+background:linear-gradient(#06283d,#0b4f6c 60%,#0a3e57);}
+#app{max-width:560px;margin:0 auto;padding:14px}
+h1{font-size:20px;margin:4px 0 10px;text-align:center}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+.hud{display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:center}
+.hpwrap{background:#082235;border-radius:99px;height:18px;overflow:hidden;border:1px solid var(--line)}
+.hpbar{height:100%;width:100%;background:var(--ok);transition:width .4s,background .4s}
+.hplabel{font-size:12px;color:var(--muted);margin-bottom:4px}
+.stat{text-align:center;font-size:12px;color:var(--muted)}
+.stat b{display:block;font-size:18px;color:var(--ink)}
+.hit{animation:shake .4s}
+@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+.scene{position:relative;height:130px;border-radius:14px;overflow:hidden;margin-bottom:12px;border:1px solid var(--line);
+background:linear-gradient(#7ecbf0 0,#bfe8fa 38%,#0e7fa8 38%,#063a57 100%)}
+.rod{position:absolute;left:14px;top:6px;font-size:34px}
+.line{position:absolute;left:46px;top:20px;width:2px;height:48px;background:#fff8}
+.bob{position:absolute;left:38px;top:62px;font-size:18px;animation:bob 1.6s ease-in-out infinite}
+.bob.bite{animation:bite .25s linear infinite}
+@keyframes bob{50%{transform:translateY(5px)}}
+@keyframes bite{50%{transform:translateY(16px)}}
+.fishswim{position:absolute;font-size:22px;opacity:.45;animation:swim 14s linear infinite}
+@keyframes swim{from{left:-10%}to{left:110%}}
+button{font:inherit;cursor:pointer;border:0;border-radius:12px;padding:12px 16px;font-weight:700}
+.btn{background:var(--accent);color:#2b1d00;width:100%;font-size:16px}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn.alt{background:#1d5c80;color:var(--ink)}
+.center{text-align:center}
+.big{font-size:84px;line-height:1.1;margin:6px 0}
+.sil{filter:brightness(0) drop-shadow(0 0 10px var(--glow,#fff))}
+.rar{display:inline-block;padding:3px 12px;border-radius:99px;font-weight:700;font-size:13px;border:1px solid currentColor}
+.clue{background:#0a2b42;border-left:4px solid var(--accent);padding:10px 12px;border-radius:8px;margin:10px 0;font-size:15px;line-height:1.45}
+.hab{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
+.hab button{background:#0a2b42;color:var(--ink);border:2px solid var(--line)}
+.hab button.sel{border-color:var(--accent);background:#14506f}
+.hab small{display:block;font-weight:400;color:var(--muted);font-size:11px}
+input[type=text]{width:100%;padding:12px;border-radius:10px;border:2px solid var(--line);background:#0a2b42;color:var(--ink);font:inherit;margin-bottom:10px}
+.row{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px dashed var(--line);font-size:14px}
+.ok{color:var(--ok)}.bad{color:var(--bad)}
+.fact{font-size:13px;color:var(--muted);margin:10px 0;line-height:1.45}
+details{font-size:13px;color:var(--muted)}
+summary{cursor:pointer;color:var(--ink)}
+ol{padding-left:20px;margin:6px 0}
+.hidden{display:none!important}
+.overlay{position:fixed;inset:0;background:#000a;display:flex;align-items:center;justify-content:center;padding:14px;z-index:5}
+.overlay .card{max-width:460px;width:100%;max-height:92vh;overflow:auto}
+.chips span{display:inline-block;margin:2px;font-size:20px}
+</style>
+</head>
+<body>
+<div id="app">
+  <h1>🎣 Pancing Ikan: Demersal vs Pelagis</h1>
+
+  <div class="card hud" id="hud">
+    <div>
+      <div class="hplabel">❤️ HP <span id="hpText">100/100</span></div>
+      <div class="hpwrap"><div class="hpbar" id="hpBar"></div></div>
+    </div>
+    <div class="stat">Skor<b id="score">0</b></div>
+    <div class="stat">Combo<b id="combo">0</b></div>
+  </div>
+
+  <div class="card bad hidden" id="errBox" style="font-size:14px"></div>
+
+  <div class="scene">
+    <div class="fishswim" style="top:70px;animation-duration:16s">🐟</div>
+    <div class="fishswim" style="top:98px;animation-duration:22s;animation-delay:-8s">🐠</div>
+    <div class="rod">🎣</div><div class="line"></div><div class="bob" id="bob">🔴</div>
+  </div>
+
+  <!-- IDLE -->
+  <div class="card" id="pIdle">
+    <button class="btn" id="btnCast">🎣 Lempar Pancing</button>
+    <details style="margin-top:12px">
+      <summary>Apa beda ikan demersal dan pelagis?</summary>
+      <p><b>Pelagis</b>: hidup di kolom air, dari permukaan sampai lapisan tengah, umumnya perenang aktif dan sering bergerombol (contoh: tongkol, lemuru).</p>
+      <p><b>Demersal</b>: hidup di dasar atau dekat dasar perairan, sering berasosiasi dengan substrat pasir, lumpur, atau karang (contoh: kerapu, pari).</p>
+      <p><b>Aturan main:</b> Tiap kali dapat ikan, pilih habitatnya dan ketik namanya. Setiap jawaban yang salah (habitat atau nama) mengurangi <b><span id="dmgTxt">15</span> HP</b>. HP habis = game over.</p>
+    </details>
+    <div style="margin-top:12px"><div class="hplabel">🏆 Papan Skor (dari Spreadsheet)</div><ol id="lbStart"><li>Memuat...</li></ol></div>
+  </div>
+
+  <!-- WAITING -->
+  <div class="card center hidden" id="pWait"><div id="waitMsg" style="font-size:18px">Menunggu umpan dimakan...</div></div>
+
+  <!-- GACHA -->
+  <div class="card center hidden" id="pGacha">
+    <div class="hplabel">Gacha ikan...</div>
+    <div class="big" id="gachaFish">🐟</div>
+    <div id="gachaRar" style="min-height:28px"></div>
+  </div>
+
+  <!-- QUIZ -->
+  <div class="card hidden" id="pQuiz">
+    <div class="center"><div class="big sil" id="qFish">🐟</div><span class="rar" id="qRar"></span></div>
+    <div class="clue" id="qClue"></div>
+    <div class="hplabel">1) Habitat ikan ini:</div>
+    <div class="hab">
+      <button id="hD" data-h="D">🪨 Demersal<small>dasar / dekat dasar</small></button>
+      <button id="hP" data-h="P">🌊 Pelagis<small>kolom air</small></button>
+    </div>
+    <div class="hplabel">2) Nama ikan:</div>
+    <input type="text" id="qName" placeholder="Ketik nama ikan..." autocomplete="off">
+    <button class="btn" id="btnSubmit">✅ Kirim Jawaban</button>
+    <div class="center bad" id="qWarn" style="font-size:13px;margin-top:8px;min-height:16px"></div>
+  </div>
+
+  <!-- RESULT -->
+  <div class="card hidden" id="pRes">
+    <div class="center"><div class="big" id="rFish">🐟</div><div style="font-size:20px;font-weight:800" id="rName"></div><span class="rar" id="rRar"></span></div>
+    <div style="margin-top:10px">
+      <div class="row"><span>Habitat: <b id="rHab"></b></span><span id="rHabMark"></span></div>
+      <div class="row"><span>Nama</span><span id="rNameMark"></span></div>
+      <div class="row"><span>Kesalahan</span><b id="rErr"></b></div>
+      <div class="row"><span>HP</span><b id="rHp"></b></div>
+      <div class="row"><span>Poin</span><b id="rPts"></b></div>
+    </div>
+    <div class="fact" id="rFact"></div>
+    <button class="btn" id="btnNext">🎣 Lempar Lagi</button>
+  </div>
+
+  <div class="card hidden" id="pColl">
+    <div class="hplabel">📒 Koleksi tangkapan (<span id="collN">0</span>)</div>
+    <div class="chips" id="collList"></div>
+  </div>
+</div>
+
+<!-- GAME OVER -->
+<div class="overlay hidden" id="over">
+  <div class="card center">
+    <div style="font-size:48px">💀</div>
+    <h2 style="margin:4px 0">Game Over</h2>
+    <div>Skor akhir: <b id="oScore" style="font-size:24px">0</b></div>
+    <div class="fact" id="oStats"></div>
+    <input type="text" id="oName" maxlength="20" placeholder="Nama kamu untuk papan skor">
+    <button class="btn" id="btnSave">💾 Simpan Skor</button>
+    <div style="text-align:left;margin:12px 0"><div class="hplabel">🏆 Papan Skor</div><ol id="lbOver"></ol></div>
+    <button class="btn alt" id="btnAgain">🔄 Main Lagi</button>
+  </div>
+</div>
+
+<script>
+var RARC={Umum:'var(--r0)',Langka:'var(--r1)',Epik:'var(--r2)',Legendaris:'var(--r3)'};
+var SPIN=['🐟','🐠','🐡','🦈','🦐','🐙','🦀','🐋'];
+var st, cur, chosen=null, busy=false, sesi='', MAXHP=100;
+
+function $(id){return document.getElementById(id);}
+function show(id){['pIdle','pWait','pGacha','pQuiz','pRes'].forEach(function(p){$(p).classList.toggle('hidden',p!==id);});}
+function newSesi(){return 'S'+Date.now().toString(36)+Math.random().toString(36).slice(2,9);}
+function newState(){return {hp:MAXHP,score:0,combo:0,benar:0,total:0,caught:[]};}
+
+/* ===== Panggilan ke server (Apps Script) ===== */
+function run(fn,args,ok,fail){
+  if(!(window.google&&google.script&&google.script.run)){
+    fail&&fail({message:'Halaman ini harus dibuka lewat link web app Apps Script.'});return;
+  }
+  var r=google.script.run.withSuccessHandler(ok).withFailureHandler(fail||showErr);
+  r[fn].apply(r,args);
+}
+function showErr(e){
+  busy=false;
+  var m=(e&&e.message)?e.message.replace(/^Error:\s*/,''):'Terjadi kesalahan.';
+  $('errBox').textContent='⚠️ '+m; $('errBox').classList.remove('hidden');
+  setTimeout(function(){$('errBox').classList.add('hidden');},6000);
+  $('btnSubmit').disabled=false;
+  if(!$('pWait').classList.contains('hidden')||!$('pGacha').classList.contains('hidden'))show('pIdle');
+}
+
+/* ===== HUD ===== */
+function hud(hit){
+  $('hpText').textContent=Math.max(0,st.hp)+'/'+MAXHP;
+  var b=$('hpBar'); b.style.width=Math.max(0,st.hp)/MAXHP*100+'%';
+  b.style.background=st.hp>MAXHP*.5?'var(--ok)':st.hp>MAXHP*.25?'#f1c40f':'var(--bad)';
+  $('score').textContent=st.score; $('combo').textContent=st.combo;
+  if(hit){var h=$('hud');h.classList.remove('hit');void h.offsetWidth;h.classList.add('hit');}
+}
+
+/* ===== ALUR ===== */
+function cast(){
+  if(busy)return; busy=true;
+  show('pWait'); $('waitMsg').textContent='Menunggu umpan dimakan...'; $('bob').classList.remove('bite');
+  var got=null, timeUp=false;
+  function go(){
+    if(!(got&&timeUp))return;
+    $('waitMsg').textContent='❗ Strike! Ikan menyambar!'; $('bob').classList.add('bite');
+    setTimeout(function(){spin(got);},900);
+  }
+  setTimeout(function(){timeUp=true;go();},1200+Math.random()*1400);
+  run('drawFish',[sesi],function(f){got=f;go();});
+}
+function spin(f){
+  cur=f; show('pGacha'); $('gachaRar').innerHTML=''; $('gachaFish').classList.remove('sil');
+  var n=0,iv=setInterval(function(){
+    $('gachaFish').textContent=SPIN[Math.floor(Math.random()*SPIN.length)];
+    if(++n>=14){
+      clearInterval(iv);
+      var c=RARC[cur.r]||'var(--r0)';
+      $('gachaFish').textContent=cur.e; $('gachaFish').style.setProperty('--glow',c); $('gachaFish').classList.add('sil');
+      $('gachaRar').innerHTML='<span class="rar" style="color:'+c+'">✨ '+cur.r+'!</span>';
+      setTimeout(quiz,1100);
+    }
+  },90);
+}
+function quiz(){
+  var c=RARC[cur.r]||'var(--r0)'; chosen=null;
+  $('bob').classList.remove('bite');
+  $('qFish').textContent=cur.e; $('qFish').style.setProperty('--glow',c);
+  var q=$('qRar'); q.textContent=cur.r; q.style.color=c;
+  $('qClue').textContent='🔎 Ciri-ciri: '+cur.c;
+  $('hD').classList.remove('sel'); $('hP').classList.remove('sel');
+  $('qName').value=''; $('qWarn').textContent=''; $('btnSubmit').disabled=false;
+  show('pQuiz'); $('qName').focus();
+}
+
+function submit(){
+  if(!chosen){$('qWarn').textContent='Pilih habitat dulu (Demersal / Pelagis).';return;}
+  var nm=$('qName').value;
+  if(!nm.trim()){$('qWarn').textContent='Ketik nama ikannya dulu.';return;}
+  $('btnSubmit').disabled=true; $('qWarn').textContent='Memeriksa jawaban...';
+  run('checkAnswer',[sesi,chosen,nm],function(res){
+    if(res.error){$('qWarn').textContent=res.error;$('btnSubmit').disabled=false;busy=false;show('pIdle');return;}
+    st.hp=res.hp; st.score=res.score; st.combo=res.combo; st.benar=res.benar; st.total=res.total;
+    st.caught.push({e:res.fish.e,n:res.fish.n,ok:res.err===0});
+    var c=RARC[res.fish.r]||'var(--r0)';
+    $('rFish').textContent=res.fish.e; $('rName').textContent=res.fish.n;
+    var rr=$('rRar'); rr.textContent=res.fish.r; rr.style.color=c;
+    $('rHab').textContent=res.fish.h;
+    $('rHabMark').innerHTML=res.habOK?'<b class="ok">✔ Benar</b>':'<b class="bad">✘ Jawabanmu: '+chosen+'</b>';
+    var nmEl=$('rNameMark'); nmEl.textContent='';
+    var b=document.createElement('b'); b.className=res.namOK?'ok':'bad';
+    b.textContent=res.namOK?'✔ Benar':'✘ Jawabanmu: "'+nm.trim().slice(0,30)+'"'; nmEl.appendChild(b);
+    $('rErr').textContent=res.err+' salah';
+    $('rHp').innerHTML=(res.dmg?'<span class="bad">−'+res.dmg+'</span>':'')+(res.heal?'<span class="ok"> +'+res.heal+'</span>':'')+(!res.dmg&&!res.heal?'<span class="ok">aman</span>':'');
+    $('rPts').textContent='+'+res.pts+(res.err===0&&res.combo>1?' (combo ×'+res.mult.toFixed(1)+')':'');
+    $('rFact').textContent='💡 '+res.fish.f;
+    $('btnNext').textContent=res.over?'💀 Lihat Hasil':'🎣 Lempar Lagi';
+    hud(res.dmg>0); renderColl(); show('pRes');
+  });
+}
+
+function next(){
+  busy=false;
+  if(st.hp<=0){gameOver();return;}
+  cast();
+}
+function renderColl(){
+  $('pColl').classList.remove('hidden'); $('collN').textContent=st.caught.length;
+  var box=$('collList'); box.innerHTML='';
+  st.caught.forEach(function(c){var s=document.createElement('span');s.textContent=c.e;s.title=c.n+(c.ok?' ✔':' ✘');s.style.opacity=c.ok?1:.45;box.appendChild(s);});
+}
+
+/* ===== GAME OVER & SKOR ===== */
+function gameOver(){
+  $('oScore').textContent=st.score;
+  $('oStats').textContent='Ikan ditangkap: '+st.total+' | Jawaban sempurna: '+st.benar+(st.total?' ('+Math.round(st.benar/st.total*100)+'%)':'');
+  $('btnSave').disabled=false; $('btnSave').textContent='💾 Simpan Skor';
+  $('over').classList.remove('hidden'); loadLB('lbOver');
+}
+function renderLB(id,list){
+  var ol=$(id); ol.innerHTML='';
+  if(!list||!list.length){var li=document.createElement('li');li.textContent='Belum ada skor.';ol.appendChild(li);return;}
+  list.forEach(function(x){var li=document.createElement('li');li.textContent=x.n+' — '+x.s;ol.appendChild(li);});
+}
+function loadLB(id){run('getLeaderboard',[],function(l){renderLB(id,l);},function(){renderLB(id,[]);});}
+function saveScore(){
+  var name=$('oName').value.trim()||'Anonim'; $('btnSave').disabled=true; $('btnSave').textContent='Menyimpan...';
+  run('saveScore',[sesi,name],function(l){renderLB('lbOver',l);$('btnSave').textContent='✔ Tersimpan';},
+    function(e){$('btnSave').textContent='Gagal menyimpan';$('btnSave').disabled=false;showErr(e);});
+}
+function restart(){
+  sesi=newSesi(); busy=false; st=newState(); hud(false);
+  $('over').classList.add('hidden'); $('pColl').classList.add('hidden'); show('pIdle');
+  $('btnCast').disabled=true;
+  run('getInit',[],function(d){
+    MAXHP=d.hp; st=newState(); hud(false);
+    $('dmgTxt').textContent=d.dmg; renderLB('lbStart',d.lb); $('btnCast').disabled=false;
+  },function(e){showErr(e);renderLB('lbStart',[]);});
+}
+
+/* ===== EVENT ===== */
+$('btnCast').onclick=cast;
+$('btnSubmit').onclick=submit;
+$('btnNext').onclick=next;
+$('btnSave').onclick=saveScore;
+$('btnAgain').onclick=restart;
+$('qName').addEventListener('keydown',function(e){if(e.key==='Enter')submit();});
+[['hD','Demersal'],['hP','Pelagis']].forEach(function(p){
+  $(p[0]).onclick=function(){
+    chosen=p[1];
+    $('hD').classList.toggle('sel',chosen==='Demersal'); $('hP').classList.toggle('sel',chosen==='Pelagis');
+    $('qWarn').textContent='';
+  };
+});
+restart();
+</script>
+</body>
+</html>
